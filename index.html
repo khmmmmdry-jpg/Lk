@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#100b18">
+<title>For You ♡</title>
+
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+}
+
+body {
+    background: #100b18;
+    font-family: monospace;
+}
+
+.scene {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    min-height: 100svh;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    background:
+        radial-gradient(
+            ellipse at 50% 45%,
+            #392039 0%,
+            #201324 48%,
+            #100b18 100%
+        );
+}
+
+canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+}
+
+.caption {
+    position: absolute;
+    bottom: 7%;
+    left: 50%;
+    transform: translateX(-50%);
+    text-align: center;
+    color: #f6cbdc;
+    width: 90%;
+    pointer-events: none;
+    animation: fadeIn 2.5s ease forwards;
+    opacity: 0;
+}
+
+.caption p {
+    font-size: 10px;
+    letter-spacing: 5px;
+    margin-bottom: 12px;
+    color: #c98ba8;
+}
+
+.caption h1 {
+    font-size: clamp(18px, 4vw, 27px);
+    font-weight: normal;
+    letter-spacing: 3px;
+    text-shadow: 0 0 18px #ff8eae66;
+}
+
+@keyframes fadeIn {
+    to { opacity: 1; }
+}
+</style>
+</head>
+
+<body>
+
+<div class="scene">
+    <canvas id="canvas"></canvas>
+
+    <div class="caption">
+        <p>A LITTLE GIFT</p>
+        <h1>Made with love ♡</h1>
+    </div>
+</div>
+
+<script>
+"use strict";
+
+/* ==============================
+   PIXEL ART CANVAS
+============================== */
+
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+
+const pixelCanvas = document.createElement("canvas");
+const pctx = pixelCanvas.getContext("2d");
+
+const PW = 240;
+const PH = 300;
+
+pixelCanvas.width = PW;
+pixelCanvas.height = PH;
+
+let W, H, scale, offsetX, offsetY;
+let time = 0;
+
+const TAU = Math.PI * 2;
+
+function resize() {
+    W = window.innerWidth;
+    H = window.innerHeight;
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    canvas.width = W * dpr;
+    canvas.height = H * dpr;
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    scale = Math.min(W / PW, H / PH);
+
+    offsetX = (W - PW * scale) / 2;
+    offsetY = (H - PH * scale) / 2;
+}
+
+window.addEventListener("resize", resize);
+
+/* ==============================
+   COLORS
+============================== */
+
+const C = {
+    outline: "#35202d",
+    dark: "#70413c",
+    brown: "#986052",
+    fur: "#b77a68",
+    light: "#d9a18a",
+    cream: "#f0c4a8",
+
+    redDark: "#a91535",
+    red: "#ed294d",
+    redLight: "#ff5570",
+    redBright: "#ff8091",
+
+    blush: "#e88991",
+    white: "#fff0e9",
+    star: "#ffe2a9"
+};
+
+/* ==============================
+   PIXEL HELPERS
+============================== */
+
+function rect(x, y, w, h, color) {
+    pctx.fillStyle = color;
+    pctx.fillRect(
+        Math.round(x),
+        Math.round(y),
+        Math.round(w),
+        Math.round(h)
+    );
+}
+
+function pixel(x, y, color, size = 2) {
+    rect(x, y, size, size, color);
+}
+
+function ellipse(x, y, rx, ry, color) {
+    pctx.fillStyle = color;
+    pctx.beginPath();
+    pctx.ellipse(x, y, rx, ry, 0, 0, TAU);
+    pctx.fill();
+}
+
+function line(x1, y1, x2, y2, color, width = 1) {
+    pctx.strokeStyle = color;
+    pctx.lineWidth = width;
+    pctx.beginPath();
+    pctx.moveTo(x1, y1);
+    pctx.lineTo(x2, y2);
+    pctx.stroke();
+}
+
+/* ==============================
+   BACKGROUND
+============================== */
+
+const stars = [];
+
+function createStars() {
+    stars.length = 0;
+
+    for (let i = 0; i < 55; i++) {
+        stars.push({
+            x: Math.random() * PW,
+            y: Math.random() * PH,
+            size: Math.random() > 0.8 ? 3 : 2,
+            phase: Math.random() * TAU,
+            speed: 0.5 + Math.random()
+        });
+    }
+}
+
+function drawBackground() {
+    const bg = pctx.createLinearGradient(0, 0, PW, PH);
+
+    bg.addColorStop(0, "#241629");
+    bg.addColorStop(0.5, "#352038");
+    bg.addColorStop(1, "#17101f");
+
+    pctx.fillStyle = bg;
+    pctx.fillRect(0, 0, PW, PH);
+
+    // Soft background glow.
+    const glow = pctx.createRadialGradient(
+        120, 140, 5,
+        120, 140, 115
+    );
+
+    glow.addColorStop(0, "rgba(255,130,160,.13)");
+    glow.addColorStop(1, "rgba(255,130,160,0)");
+
+    pctx.fillStyle = glow;
+    pctx.fillRect(0, 0, PW, PH);
+
+    // Tiny stars.
+    stars.forEach(star => {
+        const alpha =
+            0.35 +
+            Math.sin(time * star.speed + star.phase) * 0.3;
+
+        pctx.globalAlpha = alpha;
+
+        rect(
+            star.x,
+            star.y,
+            star.size,
+            star.size,
+            "#ffe3ed"
+        );
+    });
+
+    pctx.globalAlpha = 1;
+
+    // Decorative sparkle pixels.
+    drawSparkle(35, 90, 1);
+    drawSparkle(205, 110, 1);
+    drawSparkle(42, 195, 0.7);
+    drawSparkle(198, 205, 0.8);
+    drawSparkle(120, 40, 0.8);
+}
+
+function drawSparkle(x, y, s) {
+    const pulse = 0.6 + Math.sin(time * 2 + x) * 0.3;
+
+    pctx.globalAlpha = pulse;
+
+    rect(x, y - 4 * s, 2 * s, 10 * s, "#ffe3bc");
+    rect(x - 4 * s, y, 10 * s, 2 * s, "#ffe3bc");
+    rect(x - 2 * s, y - 2 * s, 6 * s, 6 * s, "#fff0d6");
+
+    pctx.globalAlpha = 1;
+}
+
+/* ==============================
+   HEART
+============================== */
+
+function drawHeart() {
+    const pulse = 1 + Math.sin(time * 2.2) * 0.018;
+
+    pctx.save();
+
+    pctx.translate(120, 128);
+    pctx.scale(pulse, pulse);
+    pctx.translate(-120, -128);
+
+    // Pixel heart silhouette.
+    const rows = [
+        [5, 3, 7, 15, 17],
+        [2, 6, 9, 12, 15, 18, 21],
+        [0, 3, 6, 9, 12, 15, 18, 21, 24],
+        [0, 3, 6, 9, 12, 15, 18, 21, 24],
+        [3, 6, 9, 12, 15, 18, 21],
+        [6, 9, 12, 15, 18],
+        [9, 12, 15],
+        [12]
+    ];
+
+    const unit = 7;
+    const startX = 120 - (12 * unit);
+    const startY = 65;
+
+    rows.forEach((row, i) => {
+        row.forEach(column => {
+            rect(
+                startX + column * unit,
+                startY + i * unit,
+                unit,
+                unit,
+                C.redDark
+            );
+        });
+    });
+
+    // Smooth-looking pixel heart using block layers.
+    const blocks = [
+        [92, 65, 14, 14],
+        [106, 58, 28, 21],
+        [134, 58, 28, 21],
+        [162, 65, 14, 14],
+
+        [78, 79, 21, 28],
+        [99, 72, 42, 49],
+        [141, 72, 42, 49],
+        [183, 79, 21, 28],
+
+        [85, 107, 21, 21],
+        [106, 100, 28, 35],
+        [134, 100, 28, 35],
+        [162, 107, 21, 21],
+
+        [99, 128, 28, 21],
+        [127, 128, 28, 21],
+        [113, 149, 28, 14]
+    ];
+
+    blocks.forEach((b, i) => {
+        rect(b[0], b[1], b[2], b[3], C.red);
+    });
+
+    // Heart highlight.
+    rect(91, 77, 7, 21, C.redLight);
+    rect(98, 70, 7, 14, C.redLight);
+    rect(105, 70, 14, 7, C.redBright);
+
+    rect(148, 72, 7, 7, "#ff7085");
+    rect(155, 79, 7, 7, "#ff7085");
+
+    // Dark lower edge.
+    rect(106, 142, 14, 7, C.redDark);
+    rect(120, 149, 21, 7, C.redDark);
+    rect(141, 142, 14, 7, C.redDark);
+
+    // Heart text.
+    pctx.textAlign = "center";
+    pctx.textBaseline = "middle";
+
+    pctx.font = "bold 13px monospace";
+    pctx.fillStyle = "#8d1734";
+    pctx.fillText("I LOVE YOU", 121, 111);
+
+    pctx.font = "bold 12px monospace";
+    pctx.fillStyle = "#fff0e9";
+    pctx.fillText("I LOVE YOU", 120, 109);
+
+    pctx.restore();
+}
+
+/* ==============================
+   TEDDY BEAR
+============================== */
+
+function drawBear() {
+    const bob = Math.sin(time * 1.8) * 2;
+
+    pctx.save();
+    pctx.translate(0, bob);
+
+    // Shadow.
+    ellipse(120, 259, 48, 7, "rgba(0,0,0,.25)");
+
+    // Feet.
+    rect(83, 224, 25, 27, C.outline);
+    rect(132, 224, 25, 27, C.outline);
+
+    rect(86, 226, 20, 23, C.brown);
+    rect(135, 226, 20, 23, C.brown);
+
+    rect(90, 237, 13, 9, C.cream);
+    rect(138, 237, 13, 9, C.cream);
+
+    // Body outline.
+    ellipse(120, 204, 43, 50, C.outline);
+    ellipse(120, 204, 38, 45, C.brown);
+
+    // Body fur.
+    ellipse(120, 204, 32, 39, C.fur);
+    ellipse(120, 209, 22, 30, C.light);
+
+    // Ears.
+    ellipse(83, 117, 19, 20, C.outline);
+    ellipse(157, 117, 19, 20, C.outline);
+
+    ellipse(84, 118, 13, 14, C.brown);
+    ellipse(156, 118, 13, 14, C.brown);
+
+    ellipse(84, 118, 7, 8, C.cream);
+    ellipse(156, 118, 7, 8, C.cream);
+
+    // Head outline.
+    ellipse(120, 143, 49, 45, C.outline);
+
+    // Head.
+    ellipse(120, 142, 44, 40, C.brown);
+    ellipse(120, 147, 38, 32, C.fur);
+
+    // Forehead light.
+    ellipse(108, 126, 19, 11, C.light);
+
+    // Muzzle.
+    ellipse(120, 157, 23, 17, C.cream);
+
+    // Eyes.
+    rect(101, 140, 5, 6, C.outline);
+    rect(134, 140, 5, 6, C.outline);
+
+    // Eye highlights.
+    pixel(102, 140, "#fff1e5", 2);
+    pixel(135, 140, "#fff1e5", 2);
+
+    // Nose.
+    rect(115, 151, 10, 7, C.outline);
+    rect(117, 152, 6, 3, "#2b1720");
+
+    // Mouth.
+    line(120, 158, 120, 164, C.outline, 2);
+    line(120, 164, 114, 167, C.outline, 2);
+    line(120, 164, 126, 167, C.outline, 2);
+
+    // Blush.
+    ellipse(94, 155, 7, 4, "#d77e82");
+    ellipse(146, 155, 7, 4, "#d77e82");
+
+    // Arms around the heart.
+    ellipse(80, 197, 17, 29, C.outline);
+    ellipse(160, 197, 17, 29, C.outline);
+
+    ellipse(82, 196, 12, 24, C.fur);
+    ellipse(158, 196, 12, 24, C.fur);
+
+    // Paw highlights.
+    ellipse(81, 208, 6, 9, C.cream);
+    ellipse(159, 208, 6, 9, C.cream);
+
+    // Small fur details.
+    pixel(94, 119, "#d9a18a", 3);
+    pixel(145, 119, "#d9a18a", 3);
+    pixel(91, 176, "#d9a18a", 3);
+    pixel(151, 176, "#d9a18a", 3);
+
+    // Heart is held in front.
+    drawHeart();
+
+    // Arms in front of the heart edges.
+    ellipse(88, 186, 12, 16, C.outline);
+    ellipse(88, 185, 8, 12, C.light);
+
+    ellipse(152, 186, 12, 16, C.outline);
+    ellipse(152, 185, 8, 12, C.light);
+
+    pctx.restore();
+}
+
+/* ==============================
+   LITTLE DECORATIONS
+============================== */
+
+function drawFloatingHearts() {
+    const positions = [
+        { x: 54, y: 145, phase: 0 },
+        { x: 188, y: 160, phase: 2 },
+        { x: 62, y: 225, phase: 4 }
+    ];
+
+    positions.forEach(h => {
+        const y = h.y + Math.sin(time * 1.5 + h.phase) * 4;
+
+        rect(h.x + 3, y, 4, 4, "#ff829e");
+        rect(h.x - 1, y + 4, 12, 4, "#ff829e");
+        rect(h.x + 3, y + 8, 4, 4, "#ff829e");
+    });
+}
+
+/* ==============================
+   RENDER
+============================== */
+
+function render() {
+    time += 0.016;
+
+    pctx.clearRect(0, 0, PW, PH);
+
+    drawBackground();
+    drawFloatingHearts();
+    drawBear();
+
+    ctx.clearRect(0, 0, W, H);
+
+    ctx.imageSmoothingEnabled = false;
+
+    ctx.drawImage(
+        pixelCanvas,
+        offsetX,
+        offsetY,
+        PW * scale,
+        PH * scale
+    );
+
+    requestAnimationFrame(render);
+}
+
+/* ==============================
+   START
+============================== */
+
+createStars();
+resize();
+render();
+
+</script>
+
+</body>
+</html>
